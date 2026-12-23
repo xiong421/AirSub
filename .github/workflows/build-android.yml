@@ -42,6 +42,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: "浮盈字幕 ${{ github.ref_name }} (需要 PC 服务端)"
+          body: |
+            局域网连 PC 服务端版本（包名 `com.localasr.subtitle`），需搭配电脑端 `AirSub` 服务端使用，可与纯离线版同机共存。
           files: 浮盈字幕-需要pc服务端.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
