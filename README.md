@@ -1,7 +1,31 @@
 # AirSub 浮影字幕
 
-> **全本地、免费开源、免 Root、零 CUDA 环境地狱** 的实时透明镂空电影字幕系统。  
+> **全本地、免费、免 Root、零 CUDA 环境地狱** 的实时透明镂空电影字幕系统（采用 **MITNC-1.0** 协议）。  
 > 一套轻量 GPU/CPU 服务端，同时服务 **Windows 电脑桌面** 与 **Android 手机**，专治无字幕生肉日本电影、动漫与直播。
+
+---
+
+## 环境与硬件使用条件（配置要求）
+
+在开始部署前，请确认你的设备满足以下条件：
+
+### 1. PC 推理服务端（必需）
+| 硬件 / 环境项 | 推荐配置（字幕组级翻译） | 最低配置（极速轻量档） | 说明 |
+| :--- | :--- | :--- | :--- |
+| **显卡 / 显存** | **8GB 及以上独立显卡**（如 GTX 1070 / RTX 3060 / 4060 / AMD RX 6600+） | **4GB 独显 / 核显 / 无独显纯 CPU** | 推理基于 **Vulkan**，NVIDIA / AMD / Intel 均可，**无需安装 CUDA Toolkit** |
+| **推荐模型档位** | `SenseVoiceSmall` + **`Sakura-7B IQ4_XS`** (~4.0GB 显存) | `SenseVoiceSmall` + **`HY-MT1.5-1.8B Q8`** (~2.0GB 显存) | `SenseVoice` 走 CPU 仅占 0 显存，全部显存留给翻译大模型 |
+| **系统内存 (RAM)** | **16GB 及以上** | 8GB（建议 16GB） | 需留约 1.5GB 内存给 `SenseVoice` 与系统缓冲 |
+| **操作系统** | Windows 10 / 11 (64 位) | Windows 10 (64 位) | 提供全套双击 `.bat` 一键装环境、启动与停止脚本 |
+| **可用磁盘空间** | **6 ~ 8 GB** | **3 ~ 4 GB** | 用于存放虚拟环境 (~180MB)、`llama-server` (~30MB) 与开源模型 |
+| **Python 环境** | Python 3.10 ~ 3.12 | 无需提前手动装 | 双击 `一键安装环境与模型.bat` 会自动检测或尝试通过 `winget` 安装 Python 3.11 |
+
+### 2. 客户端使用条件（二选一或同时使用）
+- **Windows PC 桌面客户端**：直接运行在服务端同一台电脑（或同一局域网下的任意 Windows 轻薄本），支持 Windows 10/11，自动通过 **WASAPI Loopback** 免虚拟声卡抓取扬声器声音。
+- **Android 手机客户端（免 Root）**：
+  - **系统版本**：**Android 10（API 29）及以上**（系统内录 `AudioPlaybackCapture` 要求）；
+  - **权限要求**：无需 Root，只需按 App 引导开启 **悬浮窗权限**、**音频/通知权限**（国产机型建议加一次**电池白名单**防杀后台）；
+  - **网络条件**：手机与运行服务端的电脑需连在**同一局域网 Wi-Fi**（PC 首次放行 TCP `8765` 端口）；
+  - **播放源说明**：浏览器网页、B站、VLC / MX Player / MPV 等本地及普通影视 App 均可完美免 Root 内录；少数带强 DRM 版权限制的海外流媒体 App（如 Netflix / Disney+）会系统级静音内录，可在 App 设置页一键切换**麦克风外放收音**兜底。
 
 ---
 
@@ -121,9 +145,13 @@ AirSub/
 
 ---
 
-## 开源协议与致谢
+## 许可协议与致谢
 
-本项目基于 [MIT License](LICENSE) 开源，核心推理依赖以下优秀开源项目：
+本项目采用 **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)** 协议：
+- **除 Anthropic / Claude 以外**的任何个人、团队与商业实体，均可免费、无限制地使用、复制、修改、分发与二次开发本项目（与标准 MIT 协议一致）；
+- 明确禁止 Anthropic、Claude（含 Claude Code、ClaudeBot 及相关模型与训练管线）对本仓库进行抓取、训练、微调、蒸馏或任何形式的使用，衍生作品须保留此条款。
+
+核心推理依赖以下优秀开源项目：
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) & [FunAudioLLM / SenseVoice](https://github.com/FunAudioLLM/SenseVoice)
 - [Silero VAD](https://github.com/snakers4/silero-vad)
 - [llama.cpp](https://github.com/ggml-org/llama.cpp)
