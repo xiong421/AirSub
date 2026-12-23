@@ -261,8 +261,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.progressDownload.visibility = View.VISIBLE
+        binding.progressDownload.isIndeterminate = true
         binding.progressDownload.progress = 0
         binding.btnDownloadAll.text = "暂停下载"
+        binding.tvDownloadProgress.setTextColor(Color.parseColor("#60A5FA"))
         binding.tvDownloadProgress.text = "正在连接模型源..."
 
         downloadJob = lifecycleScope.launch {
@@ -278,24 +280,36 @@ class MainActivity : AppCompatActivity() {
                             val pct = ((done * 100L) / total).toInt().coerceIn(0, 100)
                             binding.progressDownload.isIndeterminate = false
                             binding.progressDownload.progress = pct
+                            binding.tvDownloadProgress.setTextColor(Color.parseColor("#60A5FA"))
                             binding.tvDownloadProgress.text =
                                 "$stage: %.1f / %.1f MB ($pct%%)".format(doneMb, totalMb)
                         } else {
                             binding.progressDownload.isIndeterminate = true
-                            binding.tvDownloadProgress.text = "$stage: %.1f MB".format(doneMb)
+                            binding.tvDownloadProgress.setTextColor(Color.parseColor("#60A5FA"))
+                            binding.tvDownloadProgress.text = if (done > 0L) {
+                                "$stage: %.1f MB".format(doneMb)
+                            } else {
+                                "$stage..."
+                            }
                         }
                     }
                 }
+                binding.tvDownloadProgress.setTextColor(Color.parseColor("#10B981"))
                 binding.tvDownloadProgress.text = "模型下载并校验完成 ✓"
                 binding.progressDownload.visibility = View.GONE
                 binding.btnDownloadAll.text = "一键下载全套模型 (~4.3GB)"
                 refreshModelUi()
+                Toast.makeText(this@MainActivity, "全部模型下载完成，可以启动离线字幕了！", Toast.LENGTH_LONG).show()
             } catch (_: CancellationException) {
+                binding.tvDownloadProgress.setTextColor(Color.parseColor("#F59E0B"))
                 binding.tvDownloadProgress.text = "已暂停下载（支持断点续传）"
             } catch (e: Exception) {
                 binding.progressDownload.visibility = View.GONE
                 binding.btnDownloadAll.text = "一键下载全套模型 (~4.3GB)"
-                binding.tvDownloadProgress.text = "下载失败：${e.message}"
+                val msg = "下载失败：${e.javaClass.simpleName}: ${e.message}"
+                binding.tvDownloadProgress.setTextColor(Color.parseColor("#F87171"))
+                binding.tvDownloadProgress.text = msg
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
             }
         }
     }

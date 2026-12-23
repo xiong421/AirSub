@@ -107,6 +107,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Bundle lightweight silero_vad.onnx into APK assets (~630KB)
+        run: |
+          mkdir -p android_offline/app/src/main/assets
+          curl -fL "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx" -o android_offline/app/src/main/assets/silero_vad.onnx
+
       - name: Build Chinese-named Standalone APK
         working-directory: android_offline
         run: |

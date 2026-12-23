@@ -134,9 +134,9 @@ class ModelStorageManager(private val context: Context) {
     fun buildDownloadTasks(): List<ModelDownloadTask> = listOf(
         ModelDownloadTask(
             id = "silero_vad",
-            label = "Silero VAD v5 语音断句模型 (~2.3 MB)",
-            mirrorUrl = "https://hf-mirror.com/csukuangfj/sherpa-onnx-models/resolve/main/silero_vad.onnx",
-            officialUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-models/resolve/main/silero_vad.onnx",
+            label = "Silero VAD 语音断句模型 (~2.1 MB)",
+            mirrorUrl = "https://hf-mirror.com/onnx-community/silero-vad/resolve/main/onnx/model.onnx",
+            officialUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
             targetFile = sileroVadFile,
             minExpectedBytes = 500_000L
         ),
@@ -166,7 +166,7 @@ class ModelStorageManager(private val context: Context) {
         )
     )
 
-    /** 支持 HTTP Range 断点续传的纯离线流式下载器 */
+    /** 支持 HTTP Range 断点续传与主备源自动切换的纯离线流式下载器 */
     suspend fun downloadMissingModels(
         useMirror: Boolean,
         includeSakura: Boolean,
@@ -178,8 +178,24 @@ class ModelStorageManager(private val context: Context) {
             if (task.targetFile.isFile && task.targetFile.length() >= task.minExpectedBytes) {
                 continue
             }
-            val urlStr = if (useMirror) task.mirrorUrl else task.officialUrl
-            downloadFileResumable(urlStr, task.targetFile, task.label, onProgress)
+            val primaryUrl = if (useMirror) task.mirrorUrl else task.officialUrl
+            val fallbackUrl = if (useMirror) task.officialUrl else task.mirrorUrl
+            onProgress("正在连接 ${task.label}", 0L, -1L)
+            try {
+                downloadFileResumable(primaryUrl, task.targetFile, task.label, onProgress)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (primaryErr: Exception) {
+                if (fallbackUrl == primaryUrl) throw primaryErr
+                onProgress("主源失败，切换备用源下载 ${task.label}", 0L, -1L)
+                try {
+                    downloadFileResumable(fallbackUrl, task.targetFile, task.label, onProgress)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    throw primaryErr
+                }
+            }
         }
     }
 
@@ -201,6 +217,7 @@ class ModelStorageManager(private val context: Context) {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 setRequestProperty("User-Agent", "AirSubOffline/1.0")
+                setRequestProperty("Accept-Encoding", "identity")
                 if (existingBytes > 0L) {
                     setRequestProperty("Range", "bytes=$existingBytes-")
                 }

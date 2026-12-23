@@ -134,8 +134,19 @@ if (Test-Path $llvmStrip) {
 & (Join-Path $PSScriptRoot "verify_16kb_alignment.ps1") -JniLibsDir $JniArm64Dir -NdkDir $NdkDir
 if ($LASTEXITCODE -ne 0) { throw "jniLibs 16KB 页对齐校验未通过" }
 
-# 5. 使用 Gradle 打包中文命名独立 APK，并再次校验 APK 内 .so
-Write-Host "[5/5] 正在打包独立离线版 APK..."
+# 5. 内嵌轻量 silero_vad.onnx 到 assets（约 2.1MB，零流量开箱即用）并用 Gradle 打包中文命名独立 APK
+Write-Host "[5/5] 正在准备内嵌 Silero VAD 并打包独立离线版 APK..."
+$assetsDir = Join-Path $AndroidOfflineDir "app\src\main\assets"
+New-Item -ItemType Directory -Force -Path $assetsDir | Out-Null
+$bundledVad = Join-Path $assetsDir "silero_vad.onnx"
+$localVenvVad = Join-Path $RepoRoot "server\.venv\Lib\site-packages\silero_vad\data\silero_vad.onnx"
+if (-not (Test-Path $bundledVad)) {
+    if (Test-Path $localVenvVad) {
+        Copy-Item $localVenvVad $bundledVad -Force
+    } else {
+        curl.exe -fL "https://hf-mirror.com/onnx-community/silero-vad/resolve/main/onnx/model.onnx" -o $bundledVad
+    }
+}
 $localProps = Join-Path $AndroidOfflineDir "local.properties"
 if (-not (Test-Path $localProps)) {
     $escapedSdk = $AndroidSdk -replace "\\", "\\\\" -replace ":", "\:"
