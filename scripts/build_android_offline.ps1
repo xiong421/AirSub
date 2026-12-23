@@ -158,7 +158,10 @@ if (-not $apkOut) { throw "未找到生成的 APK 文件！" }
 & (Join-Path $PSScriptRoot "verify_16kb_alignment.ps1") -ApkPath $apkOut.FullName -NdkDir $NdkDir
 if ($LASTEXITCODE -ne 0) { throw "APK 16KB 页对齐校验未通过" }
 
+$rootApk = Join-Path $RepoRoot $apkOut.Name
+Copy-Item $apkOut.FullName $rootApk -Force
+
 $sizeMb = [math]::Round($apkOut.Length / 1MB, 1)
 Write-Host "`n=============================================" -ForegroundColor Green
-Write-Host " 构建成功！产物: $($apkOut.FullName) ($sizeMb MB)" -ForegroundColor Green
+Write-Host " 构建成功！产物已同步到项目根目录: $rootApk ($sizeMb MB)" -ForegroundColor Green
 Write-Host "=============================================" -ForegroundColor Green

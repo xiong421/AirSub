@@ -6,6 +6,9 @@ on:
     tags: [ "v*" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,22 +25,23 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Debug APK
+      - name: Build APK (浮盈字幕-需要pc服务端)
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+          ls -lh "../浮盈字幕-需要pc服务端.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AirSub-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: 浮盈字幕-需要pc服务端-APK
+          path: 浮盈字幕-需要pc服务端.apk
 
       - name: Attach APK to GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: 浮盈字幕-需要pc服务端.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

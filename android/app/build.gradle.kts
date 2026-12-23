@@ -1,3 +1,5 @@
+import com.android.build.gradle.internal.api.BaseVariantOutputImpl
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -36,6 +38,26 @@ android {
 
     buildFeatures {
         viewBinding = true
+    }
+
+    applicationVariants.all {
+        val variant = this
+        val apkName = "浮盈字幕-需要pc服务端.apk"
+        variant.outputs.all {
+            val outImpl = this as? BaseVariantOutputImpl
+            outImpl?.outputFileName = apkName
+        }
+        val repoRootDir = rootProject.projectDir.parentFile
+        variant.assembleProvider.configure {
+            doLast {
+                variant.outputs.forEach { out ->
+                    val src = out.outputFile
+                    if (src.exists()) {
+                        src.copyTo(File(repoRootDir, apkName), overwrite = true)
+                    }
+                }
+            }
+        }
     }
 }
 
