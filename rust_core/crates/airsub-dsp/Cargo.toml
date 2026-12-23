@@ -1,0 +1,6 @@
+[package]
+name = "airsub-dsp"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

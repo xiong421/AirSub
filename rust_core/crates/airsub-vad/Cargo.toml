@@ -1,0 +1,16 @@
+[package]
+name = "airsub-vad"
+version.workspace = true
+edition.workspace = true
+
+[features]
+default = []
+native-sherpa = ["dep:anyhow"]
+
+[dependencies]
+airsub-protocol = { path = "../airsub-protocol" }
+airsub-dsp = { path = "../airsub-dsp" }
+anyhow = { workspace = true, optional = true }
+
+[build-dependencies]
+cc.workspace = true

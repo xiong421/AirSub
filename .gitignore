@@ -33,6 +33,16 @@ android/build/
 android/app/build/
 android/app/libs/*.aar
 android/app/src/main/cpp/llama.cpp/
+
+# 独立离线版 (Rust + Android Offline) 构建产物与原生缓存
+rust_core/target/
+rust_core/.deps/
+android_offline/local.properties
+android_offline/.gradle/
+android_offline/build/
+android_offline/app/build/
+android_offline/app/src/main/jniLibs/arm64-v8a/*.so
+*.apk
 *.iml
 .idea/
 .DS_Store

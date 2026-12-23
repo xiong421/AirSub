@@ -1,0 +1,16 @@
+[package]
+name = "airsub-sakura"
+version.workspace = true
+edition.workspace = true
+
+[features]
+default = []
+native-llama = ["dep:airsub-protocol"]
+
+[dependencies]
+airsub-protocol = { path = "../airsub-protocol", optional = true }
+anyhow.workspace = true
+regex.workspace = true
+
+[build-dependencies]
+cc.workspace = true

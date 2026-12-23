@@ -1,0 +1,18 @@
+[package]
+name = "airsub-engine"
+version.workspace = true
+edition.workspace = true
+
+[features]
+default = []
+native-full = ["airsub-vad/native-sherpa", "airsub-asr/native-sherpa", "airsub-sakura/native-llama"]
+
+[dependencies]
+airsub-protocol = { path = "../airsub-protocol" }
+airsub-dsp = { path = "../airsub-dsp" }
+airsub-vad = { path = "../airsub-vad" }
+airsub-asr = { path = "../airsub-asr" }
+airsub-sakura = { path = "../airsub-sakura" }
+anyhow.workspace = true
+crossbeam-channel.workspace = true
+log.workspace = true

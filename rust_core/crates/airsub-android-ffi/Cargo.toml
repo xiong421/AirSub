@@ -1,0 +1,25 @@
+[package]
+name = "airsub-android-ffi"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "airsub_core"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["native-full"]
+native-full = ["airsub-engine/native-full"]
+
+[dependencies]
+airsub-protocol = { path = "../airsub-protocol" }
+airsub-model-mgr = { path = "../airsub-model-mgr" }
+airsub-engine = { path = "../airsub-engine" }
+anyhow.workspace = true
+jni = "0.21"
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.14"

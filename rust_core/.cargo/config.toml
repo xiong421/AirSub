@@ -1,0 +1,7 @@
+# Android 15/16 (API 35/36) 强制 16KB 内存页对齐链接参数（含一加 13 骁龙 8 Elite）
+# 使用基线 armv8.2-a 保证跨芯片零 SIGILL 兼容，高速微核由 llama.cpp KleidiAI 运行时分派
+[target.aarch64-linux-android]
+rustflags = [
+    "-C", "link-arg=-Wl,-z,max-page-size=16384",
+    "-C", "link-arg=-Wl,-z,common-page-size=16384",
+]

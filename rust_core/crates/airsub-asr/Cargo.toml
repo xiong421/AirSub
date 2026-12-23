@@ -1,0 +1,15 @@
+[package]
+name = "airsub-asr"
+version.workspace = true
+edition.workspace = true
+
+[features]
+default = []
+native-sherpa = []
+
+[dependencies]
+anyhow.workspace = true
+regex.workspace = true
+
+[build-dependencies]
+cc.workspace = true

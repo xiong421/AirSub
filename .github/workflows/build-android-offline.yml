@@ -1,0 +1,135 @@
+name: Build Android Offline APK (浮影字幕·离线版)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "offline-v*" ]
+    paths:
+      - "rust_core/**"
+      - "android_offline/**"
+      - ".github/workflows/build-android-offline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-offline-apk:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: "28.2.13676358"
+      SHERPA_VERSION: "v1.13.4"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK & NDK r28 (16KB page aligned)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358"
+
+      - name: Set up Rust & cargo-ndk
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk & Ninja
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build bzip2
+          cargo install cargo-ndk --locked
+
+      - name: Fetch llama.cpp & sherpa-onnx Android 16KB libraries
+        run: |
+          mkdir -p rust_core/.deps
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git rust_core/.deps/llama.cpp
+          curl -fL "https://github.com/k2-fsa/sherpa-onnx/releases/download/${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}-android.tar.bz2" -o rust_core/.deps/sherpa-android.tar.bz2
+          mkdir -p rust_core/.deps/sherpa-onnx-android
+          tar -xjf rust_core/.deps/sherpa-android.tar.bz2 -C rust_core/.deps/sherpa-onnx-android
+
+      - name: Cross-compile llama.cpp for Android arm64-v8a (KleidiAI + 16KB)
+        run: |
+          NDK_HOME="${ANDROID_HOME}/ndk/${NDK_VERSION}"
+          cmake -S rust_core/.deps/llama.cpp -B rust_core/.deps/build-llama-android-arm64 -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="${NDK_HOME}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-29 \
+            -DANDROID_STL=c++_shared \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=ON \
+            -DGGML_CPU_KLEIDIAI=ON \
+            -DGGML_OPENMP=OFF \
+            -DGGML_LLAMAFILE=OFF \
+            -DGGML_CPU_ARM_ARCH="armv8.2-a+fp16+dotprod" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" \
+            -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF
+          cmake --build rust_core/.deps/build-llama-android-arm64 --target llama ggml ggml-base ggml-cpu -j "$(nproc)"
+
+      - name: Cross-compile Rust libairsub_core.so (arm64-v8a, 16KB)
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/${NDK_VERSION}"
+          export AIRSUB_SHERPA_INCLUDE_DIR="${GITHUB_WORKSPACE}/rust_core/vendor"
+          export AIRSUB_SHERPA_LIB_DIR="${GITHUB_WORKSPACE}/rust_core/.deps/sherpa-onnx-android/jniLibs/arm64-v8a"
+          export AIRSUB_LLAMA_INCLUDE_DIR="${GITHUB_WORKSPACE}/rust_core/.deps/llama.cpp/include"
+          export AIRSUB_GGML_INCLUDE_DIR="${GITHUB_WORKSPACE}/rust_core/.deps/llama.cpp/ggml/include"
+          export AIRSUB_LLAMA_LIB_DIR="${GITHUB_WORKSPACE}/rust_core/.deps/build-llama-android-arm64/bin"
+          cd rust_core
+          cargo ndk -t arm64-v8a -P 29 -o "${GITHUB_WORKSPACE}/android_offline/app/src/main/jniLibs" build --release -p airsub-android-ffi
+
+      - name: Assemble jniLibs & verify 16KB ELF alignment
+        run: |
+          NDK_HOME="${ANDROID_HOME}/ndk/${NDK_VERSION}"
+          JNI_DIR="android_offline/app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "${JNI_DIR}"
+          cp "${NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "${JNI_DIR}/"
+          cp rust_core/.deps/sherpa-onnx-android/jniLibs/arm64-v8a/libonnxruntime.so "${JNI_DIR}/"
+          cp rust_core/.deps/sherpa-onnx-android/jniLibs/arm64-v8a/libsherpa-onnx-c-api.so "${JNI_DIR}/"
+          cp rust_core/.deps/build-llama-android-arm64/bin/libllama.so "${JNI_DIR}/"
+          cp rust_core/.deps/build-llama-android-arm64/bin/libggml.so "${JNI_DIR}/"
+          cp rust_core/.deps/build-llama-android-arm64/bin/libggml-base.so "${JNI_DIR}/"
+          cp rust_core/.deps/build-llama-android-arm64/bin/libggml-cpu.so "${JNI_DIR}/"
+
+          STRIP="${NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          "${STRIP}" --strip-unneeded "${JNI_DIR}"/*.so
+
+          READELF="${NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for so in "${JNI_DIR}"/*.so; do
+            echo "Checking 16KB alignment: $so"
+            "${READELF}" -l "$so" | awk '/LOAD/{align=$NF; if (strtonum(align) < 16384 || strtonum(align) % 16384 != 0) { print "FAIL:", align; exit 1 }}'
+          done
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Chinese-named Standalone APK
+        working-directory: android_offline
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          ls -lh app/build/outputs/apk/release/
+
+      - name: Upload Standalone APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 浮影字幕-离线版-APK
+          path: android_offline/app/build/outputs/apk/release/浮影字幕-离线版-*.apk
+
+      - name: Attach APK to GitHub Release (on offline-v* tag)
+        if: startsWith(github.ref, 'refs/tags/offline-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "浮影字幕·离线版 ${{ github.ref_name }} (纯端侧 Rust + Sakura-7B)"
+          body: |
+            独立纯端侧离线版（包名 `com.airsub.offline`，应用名「浮影字幕·离线版」），与老版局域网连 PC 客户端完全隔离、可同机共存：
+            - 核心引擎：纯 Rust (`libairsub_core.so`) + `SenseVoiceSmall int8` + `llama.cpp` (KleidiAI + LCP KV 前缀复用 + 逐字流式追加)
+            - 专精翻译：仅聚焦 `Sakura-7B-Qwen2.5-v1.0`（支持国内镜像直下 `IQ4_XS` 或本地导入更低量化 `.gguf`）
+            - Android 16 (API 36) 合规：全部 8 个 `arm64-v8a` `.so` 通过 16KB 内存页 ELF 与 ZIP 对齐强校验，适配一加 13 / ColorOS 16。
+          files: android_offline/app/build/outputs/apk/release/浮影字幕-离线版-*.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
