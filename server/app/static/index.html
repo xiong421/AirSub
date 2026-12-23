@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>本地日语电影实时字幕服务端 - 调试台</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+      background: #0f1117; color: #e6edf3; padding: 24px;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
+      background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 16px 20px;
+    }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .kv { background: #0d1117; border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+    .kv span { display: block; color: #8b949e; font-size: 12px; margin-bottom: 4px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
+    .ok { background: #1f6feb33; color: #58a6ff; }
+    .warn { background: #d2992233; color: #e3b341; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button, select, input[type="file"] {
+      background: #21262d; color: #e6edf3; border: 1px solid #30363d;
+      border-radius: 8px; padding: 8px 14px; cursor: pointer; font-size: 14px;
+    }
+    button.primary { background: #238636; border-color: #2ea043; }
+    button.danger { background: #da3633; border-color: #f85149; }
+    /* 模拟透明镂空电影画面与黑边描边字幕 */
+    .stage {
+      position: relative; min-height: 220px; border-radius: 12px; overflow: hidden;
+      background: linear-gradient(135deg, #1b2838 0%, #485563 50%, #d7d2cc 100%);
+      display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+      padding: 20px; text-align: center;
+    }
+    .sub-zh {
+      font-size: 28px; font-weight: 700; color: #ffffff; line-height: 1.35;
+      -webkit-text-stroke: 1.5px #000;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.95), 0 0 3px #000;
+    }
+    .sub-ja {
+      font-size: 20px; font-weight: 600; color: #ffe985; margin-top: 4px; line-height: 1.3;
+      -webkit-text-stroke: 1px #000;
+      text-shadow: 0 2px 5px rgba(0,0,0,0.95), 0 0 3px #000;
+    }
+    .partial { opacity: 0.72; }
+    .log {
+      max-height: 220px; overflow-y: auto; font-family: Consolas, monospace; font-size: 12px;
+      background: #0d1117; border-radius: 8px; padding: 10px; white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>本地日语电影实时字幕服务端 · 调试台</h1>
+      <div class="grid" id="statusGrid">
+        <div class="kv"><span>服务状态</span><b id="stServer">检测中...</b></div>
+        <div class="kv"><span>手机连接地址 (WebSocket)</span><b id="stWs">-</b></div>
+        <div class="kv"><span>ASR 引擎</span><b id="stAsr">-</b></div>
+        <div class="kv"><span>本地日译中引擎</span><b id="stTr">-</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="controls">
+        <select id="modeSel">
+          <option value="bilingual">日中双语</option>
+          <option value="zh_only">仅中文</option>
+          <option value="ja_only">仅日文</option>
+        </select>
+        <button id="btnMic" class="primary">开始麦克风实时测试</button>
+        <button id="btnStop" class="danger" disabled>停止</button>
+        <input type="file" id="wavInput" accept=".wav,audio/*" />
+        <span id="latencyBadge" class="badge ok">延迟: - ms</span>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div id="subZh" class="sub-zh">等待日语音轨输入...</div>
+      <div id="subJa" class="sub-ja">（背景渐变为明暗对比测试，验证描边镂空可读性）</div>
+    </div>
+
+    <div class="card">
+      <div style="margin-bottom:8px;font-size:13px;color:#8b949e;">实时字幕事件日志</div>
+      <div id="logBox" class="log"></div>
+    </div>
+  </div>
+
+  <script>
+    let ws = null;
+    let audioCtx = null;
+    let stream = null;
+    let processor = null;
+    const logBox = document.getElementById("logBox");
+    const subZh = document.getElementById("subZh");
+    const subJa = document.getElementById("subJa");
+    const modeSel = document.getElementById("modeSel");
+    const latencyBadge = document.getElementById("latencyBadge");
+
+    function log(msg) {
+      const t = new Date().toLocaleTimeString();
+      logBox.textContent = `[${t}] ${msg}\n` + logBox.textContent;
+    }
+
+    async function refreshHealth() {
+      try {
+        const res = await fetch("/health");
+        const d = await res.json();
+        document.getElementById("stServer").textContent = "运行正常";
+        document.getElementById("stWs").textContent = d.ws_url;
+        document.getElementById("stAsr").textContent = `${d.asr.profile} (${d.asr.device}/${d.asr.compute_type})`;
+        document.getElementById("stTr").textContent = d.translator.online
+          ? `在线: ${d.translator.detail}`
+          : `离线: ${d.translator.detail}`;
+      } catch (e) {
+        document.getElementById("stServer").textContent = "连接失败";
+      }
+    }
+    refreshHealth();
+    setInterval(refreshHealth, 6000);
+
+    function renderSubtitle(zh, ja, isPartial) {
+      const mode = modeSel.value;
+      subZh.className = "sub-zh" + (isPartial ? " partial" : "");
+      subJa.className = "sub-ja" + (isPartial ? " partial" : "");
+      if (mode === "zh_only") {
+        subZh.textContent = zh || (ja ? `…${ja}` : "");
+        subJa.textContent = "";
+      } else if (mode === "ja_only") {
+        subZh.textContent = ja || "";
+        subJa.textContent = "";
+      } else {
+        subZh.textContent = zh || "";
+        subJa.textContent = ja || "";
+      }
+    }
+
+    function connectWs() {
+      return new Promise((resolve, reject) => {
+        const proto = location.protocol === "https:" ? "wss" : "ws";
+        ws = new WebSocket(`${proto}://${location.host}/ws/stream`);
+        ws.onopen = () => {
+          ws.send(JSON.stringify({ type: "config", mode: modeSel.value, enable_partial: true }));
+          log("WebSocket 已连接");
+          resolve();
+        };
+        ws.onerror = (e) => reject(e);
+        ws.onmessage = (ev) => {
+          const d = JSON.parse(ev.data);
+          if (d.latency_ms) latencyBadge.textContent = `延迟: ${d.latency_ms} ms`;
+          if (d.type === "partial") {
+            renderSubtitle(subZh.dataset.seq === String(d.seq_id) ? subZh.textContent : "", d.ja, true);
+            subZh.dataset.seq = String(d.seq_id);
+          } else if (d.type === "partial_zh") {
+            subZh.dataset.seq = String(d.seq_id);
+            renderSubtitle(d.zh, d.ja, true);
+          } else if (d.type === "final_ja") {
+            subZh.dataset.seq = String(d.seq_id);
+            renderSubtitle(subZh.dataset.seq === String(d.seq_id) ? subZh.textContent : "", d.ja, false);
+            log(`#${d.seq_id} [JA ${d.asr_ms}ms] ${d.ja}`);
+          } else if (d.type === "stream_zh") {
+            subZh.dataset.seq = String(d.seq_id);
+            renderSubtitle(d.zh, d.ja, false);
+          } else if (d.type === "final_zh") {
+            subZh.dataset.seq = String(d.seq_id);
+            renderSubtitle(d.zh, d.ja, false);
+            log(`#${d.seq_id} [ZH +${d.translate_ms}ms / 总${d.latency_ms}ms] ${d.zh}`);
+          }
+        };
+      });
+    }
+
+    function downsampleTo16kPcm(floatBuf, inputRate) {
+      const ratio = inputRate / 16000;
+      const outLen = Math.floor(floatBuf.length / ratio);
+      const out = new Int16Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const s = Math.max(-1, Math.min(1, floatBuf[Math.floor(i * ratio)]));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      return out.buffer;
+    }
+
+    document.getElementById("btnMic").onclick = async () => {
+      await connectWs();
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioCtx = new AudioContext();
+      const src = audioCtx.createMediaStreamSource(stream);
+      processor = audioCtx.createScriptProcessor(2048, 1, 1);
+      processor.onaudioprocess = (e) => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          const pcm = downsampleTo16kPcm(e.inputBuffer.getChannelData(0), audioCtx.sampleRate);
+          ws.send(pcm);
+        }
+      };
+      src.connect(processor);
+      processor.connect(audioCtx.destination);
+      document.getElementById("btnMic").disabled = true;
+      document.getElementById("btnStop").disabled = false;
+    };
+
+    document.getElementById("btnStop").onclick = () => {
+      if (processor) processor.disconnect();
+      if (audioCtx) audioCtx.close();
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      if (ws) ws.close();
+      document.getElementById("btnMic").disabled = false;
+      document.getElementById("btnStop").disabled = true;
+      log("已停止采集");
+    };
+
+    document.getElementById("wavInput").onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      await connectWs();
+      const arr = await file.arrayBuffer();
+      const ctx = new AudioContext();
+      const decoded = await ctx.decodeAudioData(arr);
+      const mono = decoded.getChannelData(0);
+      const pcmBuf = downsampleTo16kPcm(mono, decoded.sampleRate);
+      const bytes = new Uint8Array(pcmBuf);
+      log(`开始推流音频文件: ${file.name} (${(bytes.length / 32000).toFixed(1)}s)`);
+      const chunkBytes = 1280; // 40ms
+      for (let off = 0; off < bytes.length; off += chunkBytes) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) break;
+        ws.send(bytes.slice(off, off + chunkBytes));
+        await new Promise(r => setTimeout(r, 35));
+      }
+      ws.send(JSON.stringify({ type: "flush" }));
+      ctx.close();
+    };
+
+    modeSel.onchange = () => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "config", mode: modeSel.value }));
+      }
+    };
+  </script>
+</body>
+</html>

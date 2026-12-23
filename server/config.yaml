@@ -1,0 +1,68 @@
+server:
+  host: "0.0.0.0"
+  port: 8765
+  log_level: "INFO"
+
+audio:
+  sample_rate: 16000
+  enable_highpass: true
+  highpass_cutoff_hz: 80.0
+  enable_agc: true
+  target_rms: 0.08
+  vad_threshold: 0.58
+  speech_pad_ms: 180
+  min_speech_duration_ms: 450
+  # 过滤动画背景音乐粘连与喘气杂音，长句在 4.5s 内自动寻找换气谷点切分不腰斩
+  min_silence_duration_ms: 260
+  max_speech_duration_s: 4.5
+  # 关闭半句频繁刷新，每句定稿稳态出字不闪烁
+  partial_min_speech_ms: 0
+  partial_interval_ms: 0
+  scene_reset_silence_s: 30.0
+
+asr:
+  # 可选预设:
+  # - sensevoice: 极速流式默认（30~100ms 延迟、零显存占用、边说边出字最跟手、强BGM 0% CER）
+  # - hybrid    : SenseVoice 极速流式预览 (40ms) + Kotoba-Whisper GPU 终稿精修
+  # - kotoba    : 纯 kotoba-whisper-v2.0-faster (CUDA int8)
+  # - kotoba22  : 纯 kotoba-whisper-v2.2-faster
+  # - turbo     : 纯 faster-whisper-large-v3-turbo (英日混说/大片)
+  active_profile: "sensevoice"
+  profiles:
+    sensevoice: "sensevoice-int8"
+    hybrid: "kotoba-tech/kotoba-whisper-v2.0-faster"
+    kotoba: "kotoba-tech/kotoba-whisper-v2.0-faster"
+    kotoba22: "RoachLin/kotoba-whisper-v2.2-faster"
+    turbo: "Systran/faster-whisper-large-v3-turbo"
+  sensevoice_dir: "./models/asr/sensevoice-int8"
+  sensevoice_threads: 4
+  device: "auto"           # auto / cuda / cpu
+  compute_type: "auto"     # auto 在 GTX 1070 (Pascal) 自动选 int8，在 RTX 30/40/50 选 int8_float16
+  cpu_threads: 8
+  beam_size: 2
+  partial_beam_size: 1
+  language: "ja"
+  no_speech_threshold: 0.60
+  log_prob_threshold: -1.0
+  compression_ratio_threshold: 2.4
+  download_root: "./models/asr"
+
+translator:
+  enabled: true
+  backend: "openai_compat"   # openai_compat / noop
+  # 默认对接本机 llama-server (端口 8081) 或 Ollama (http://127.0.0.1:11434/v1)
+  base_url: "http://127.0.0.1:8081/v1"
+  api_key: "local"
+  model: "local-ja-zh"
+  # 指定优先启动的本地 GGUF 翻译模型（位于 server/models/translator/）
+  gguf_file: "sakura-7b-qwen2.5-v1.0-iq4xs.gguf"
+  # 提示词风格: sakura (Sakura-7B 专精日影/动漫口语) / hymt (HY-MT1.5) / generic
+  prompt_style: "sakura"
+  # 日语为 SOV 动词后置语序，关闭半句抢跑翻译，整句说完直接稳态精准上屏
+  enable_partial_translate: false
+  timeout_s: 8.0
+  max_tokens: 160
+  partial_max_tokens: 80
+  temperature: 0.1
+  # Sakura-7B 原生支持多轮 ChatML 上下文（前 2 句）
+  context_turns: 2

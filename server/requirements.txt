@@ -1,0 +1,18 @@
+# AirSub 默认轻量化依赖（SenseVoice ONNX + Silero VAD + FastAPI + PC 透明悬浮窗）
+# 无需安装庞大的 CUDA Toolkit / cuDNN，NVIDIA / AMD / Intel 核显均可开箱即用！
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+pyyaml>=6.0.2
+numpy>=1.26.0
+onnxruntime>=1.19.0
+silero-vad>=5.1.2
+sherpa-onnx>=1.11.0
+huggingface-hub>=0.25.0
+httpx>=0.27.0
+qrcode>=8.0
+websockets>=13.0
+
+# Windows PC 桌面透明镂空字幕客户端（仅看手机可跳过，体积小默认一起装）
+PyQt6>=6.7.0; sys_platform == "win32"
+pyaudiowpatch>=0.2.12.6; sys_platform == "win32"

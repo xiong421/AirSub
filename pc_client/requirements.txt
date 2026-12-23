@@ -1,0 +1,4 @@
+PyQt6>=6.7.0
+pyaudiowpatch>=0.2.12.6
+websockets>=13.0
+numpy>=1.26.0

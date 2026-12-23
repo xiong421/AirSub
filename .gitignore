@@ -1,0 +1,39 @@
+# Python & 虚拟环境
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# 体积庞大的 AI 模型、运行时二进制与临时运行状态（由一键安装脚本自动下载）
+server/models/
+server/bin/
+.run/
+*.gguf
+*.onnx
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.mp3
+*.wav
+*.mp4
+*.npy
+*.log
+*.pid
+
+# 用户个人配置
+pc_client/client_config.json
+
+# Android 本地路径与构建产物（APK 通过 GitHub Releases 发布）
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/app/libs/*.aar
+android/app/src/main/cpp/llama.cpp/
+*.iml
+.idea/
+.DS_Store
+Thumbs.db
