@@ -52,7 +52,8 @@ data class OfflineServiceState(
     val lastTranslateMs: Int = 0,
     val lastTokensPerSec: Float = 0f,
     val activeThreads: Int = 6,
-    val thermalLevel: Int = 0
+    val thermalLevel: Int = 0,
+    val activeBackend: String = ""
 )
 
 /**
@@ -255,7 +256,7 @@ class OfflineSubtitleService : Service() {
             put("context_turns", prefs.contextTurns)
             put("enable_kv_q8", true)
             put("enable_flash_attn", true)
-            put("n_gpu_layers", 0)
+            put("n_gpu_layers", if (prefs.enableVulkanGpu) 99 else 0)
             put("enable_stream_tokens", prefs.enableStreamTokens)
         }
         return JSONObject().apply {
@@ -315,9 +316,9 @@ class OfflineSubtitleService : Service() {
                     val detail = obj.optString("detail", "")
                     _state.value = _state.value.copy(engineReady = ready, statusText = detail)
                     if (ready) {
-                        overlayView?.showStatusHint("离线引擎就绪（点穿透中）", "Sakura-7B 本地实时字幕已启动", 4000L)
+                        overlayView?.showStatusHint("离线引擎就绪（点穿透中）", detail, 4500L)
                     } else if (detail.isNotBlank()) {
-                        overlayView?.showStatusHint(detail, "", 8000L)
+                        overlayView?.showStatusHint(detail, "", 10000L)
                     }
                     updateNotification()
                 }
@@ -351,7 +352,8 @@ class OfflineSubtitleService : Service() {
                         lastTranslateMs = obj.optInt("translate_ms", 0),
                         lastTokensPerSec = obj.optDouble("tokens_per_sec", 0.0).toFloat(),
                         activeThreads = obj.optInt("active_threads", _state.value.activeThreads),
-                        thermalLevel = obj.optInt("thermal_level", _state.value.thermalLevel)
+                        thermalLevel = obj.optInt("thermal_level", _state.value.thermalLevel),
+                        activeBackend = obj.optString("backend", _state.value.activeBackend)
                     )
                 }
             }

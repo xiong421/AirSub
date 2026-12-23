@@ -28,6 +28,9 @@ pub trait SakuraTranslator: Send {
 
     fn set_threads(&mut self, n_threads: i32);
     fn clear_kv_cache(&mut self);
+    fn backend_info(&self) -> String {
+        "CPU".to_string()
+    }
 
     fn warmup(&mut self) -> Result<()> {
         let empty = VecDeque::new();
@@ -125,6 +128,7 @@ pub mod native {
         fn airsub_sakura_destroy(handle: *mut c_void);
         fn airsub_sakura_set_threads(handle: *mut c_void, n_threads: i32);
         fn airsub_sakura_clear_kv(handle: *mut c_void);
+        fn airsub_sakura_backend_info(handle: *const c_void) -> *const c_char;
         fn airsub_sakura_generate(
             handle: *mut c_void,
             prompt_utf8: *const c_char,
@@ -288,6 +292,14 @@ pub mod native {
 
         fn clear_kv_cache(&mut self) {
             unsafe { airsub_sakura_clear_kv(self.handle) };
+        }
+
+        fn backend_info(&self) -> String {
+            let ptr = unsafe { airsub_sakura_backend_info(self.handle) };
+            if ptr.is_null() {
+                return "unknown".to_string();
+            }
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
         }
     }
 }

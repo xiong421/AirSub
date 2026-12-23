@@ -92,10 +92,11 @@ impl OfflineSubtitleEngine {
         let tr_thread = thread::Builder::new()
             .name("airsub-sakura-7b".to_string())
             .spawn(move || {
+                let backend_label = sakura.backend_info();
                 tr_cb(SubtitleEvent::EngineStatus {
                     ready: false,
                     stage: "warmup_sakura".to_string(),
-                    detail: "正在预热 Sakura-7B 并固化系统提示 KV Cache...".to_string(),
+                    detail: format!("正在预热 Sakura-7B [{}]...", backend_label),
                 });
                 if let Err(e) = sakura.warmup() {
                     warn!("Sakura-7B 预热异常: {e}");
@@ -103,7 +104,7 @@ impl OfflineSubtitleEngine {
                 tr_cb(SubtitleEvent::EngineStatus {
                     ready: true,
                     stage: "ready".to_string(),
-                    detail: "离线引擎就绪 (SenseVoiceSmall + Sakura-7B)".to_string(),
+                    detail: format!("离线引擎就绪 [{}]", backend_label),
                 });
 
                 let mut history: VecDeque<(String, String)> = VecDeque::with_capacity(max_context_turns + 1);
@@ -169,6 +170,7 @@ impl OfflineSubtitleEngine {
                                         active_threads,
                                         thermal_level: tr_thermal.load(Ordering::Relaxed),
                                         queue_depth,
+                                        backend: backend_label.clone(),
                                     });
                                 }
                                 Ok(_) => {}

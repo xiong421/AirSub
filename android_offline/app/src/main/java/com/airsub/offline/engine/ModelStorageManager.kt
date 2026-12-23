@@ -143,16 +143,16 @@ class ModelStorageManager(private val context: Context) {
         ModelDownloadTask(
             id = "sv_tokens",
             label = "SenseVoiceSmall 词表 (tokens.txt)",
-            mirrorUrl = "https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/tokens.txt",
-            officialUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/tokens.txt",
+            mirrorUrl = "https://www.modelscope.cn/models/mariolux/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/master/tokens.txt",
+            officialUrl = "https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/tokens.txt",
             targetFile = senseVoiceTokensFile,
             minExpectedBytes = 10_000L
         ),
         ModelDownloadTask(
             id = "sv_model",
             label = "SenseVoiceSmall int8 日语识别模型 (~229 MB)",
-            mirrorUrl = "https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/model.int8.onnx",
-            officialUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/model.int8.onnx",
+            mirrorUrl = "https://www.modelscope.cn/models/mariolux/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/master/model.int8.onnx",
+            officialUrl = "https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/model.int8.onnx",
             targetFile = senseVoiceModelFile,
             minExpectedBytes = 150_000_000L
         ),

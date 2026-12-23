@@ -44,18 +44,20 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ninja-build bzip2
           cargo install cargo-ndk --locked
 
-      - name: Fetch llama.cpp & sherpa-onnx Android 16KB libraries
+      - name: Fetch llama.cpp, Vulkan-Headers & sherpa-onnx Android 16KB libraries
         run: |
           mkdir -p rust_core/.deps
           git clone --depth 1 https://github.com/ggml-org/llama.cpp.git rust_core/.deps/llama.cpp
+          git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git rust_core/.deps/Vulkan-Headers
           curl -fL "https://github.com/k2-fsa/sherpa-onnx/releases/download/${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}-android.tar.bz2" -o rust_core/.deps/sherpa-android.tar.bz2
           mkdir -p rust_core/.deps/sherpa-onnx-android
           tar -xjf rust_core/.deps/sherpa-android.tar.bz2 -C rust_core/.deps/sherpa-onnx-android
 
-      - name: Cross-compile llama.cpp for Android arm64-v8a (KleidiAI + 16KB)
+      - name: Cross-compile llama.cpp for Android arm64-v8a (Vulkan GPU + CPU i8mm All Variants + 16KB)
         run: |
           NDK_HOME="${ANDROID_HOME}/ndk/${NDK_VERSION}"
-          cmake -S rust_core/.deps/llama.cpp -B rust_core/.deps/build-llama-android-arm64 -G Ninja \
+          export PATH="${NDK_HOME}/shader-tools/linux-x86_64:${PATH}"
+          cmake -S rust_core/.deps/llama.cpp -B rust_core/.deps/build-llama-android-arm64-vk -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="${NDK_HOME}/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a \
             -DANDROID_PLATFORM=android-29 \
@@ -63,13 +65,21 @@ jobs:
             -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_SHARED_LIBS=ON \
+            -DGGML_BACKEND_DL=ON \
+            -DGGML_CPU_ALL_VARIANTS=ON \
             -DGGML_CPU_KLEIDIAI=ON \
+            -DGGML_VULKAN=ON \
+            -DVulkan_INCLUDE_DIR="${GITHUB_WORKSPACE}/rust_core/.deps/Vulkan-Headers/include" \
             -DGGML_OPENMP=OFF \
             -DGGML_LLAMAFILE=OFF \
-            -DGGML_CPU_ARM_ARCH="armv8.2-a+fp16+dotprod" \
             -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" \
             -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_CURL=OFF
-          cmake --build rust_core/.deps/build-llama-android-arm64 --target llama ggml ggml-base ggml-cpu -j "$(nproc)"
+          cmake --build rust_core/.deps/build-llama-android-arm64-vk \
+            --target llama ggml ggml-base ggml-vulkan \
+              ggml-cpu-android_armv8.0_1 ggml-cpu-android_armv8.2_1 ggml-cpu-android_armv8.2_2 \
+              ggml-cpu-android_armv8.6_1 ggml-cpu-android_armv9.0_1 \
+              ggml-cpu-android_armv9.2_1 ggml-cpu-android_armv9.2_2 \
+            -j "$(nproc)"
 
       - name: Cross-compile Rust libairsub_core.so (arm64-v8a, 16KB)
         run: |
@@ -78,7 +88,8 @@ jobs:
           export AIRSUB_SHERPA_LIB_DIR="${GITHUB_WORKSPACE}/rust_core/.deps/sherpa-onnx-android/jniLibs/arm64-v8a"
           export AIRSUB_LLAMA_INCLUDE_DIR="${GITHUB_WORKSPACE}/rust_core/.deps/llama.cpp/include"
           export AIRSUB_GGML_INCLUDE_DIR="${GITHUB_WORKSPACE}/rust_core/.deps/llama.cpp/ggml/include"
-          export AIRSUB_LLAMA_LIB_DIR="${GITHUB_WORKSPACE}/rust_core/.deps/build-llama-android-arm64/bin"
+          export AIRSUB_LLAMA_LIB_DIR="${GITHUB_WORKSPACE}/rust_core/.deps/build-llama-android-arm64-vk/bin"
+          export AIRSUB_LLAMA_BACKEND_DL=1
           cd rust_core
           cargo ndk -t arm64-v8a -P 29 -o "${GITHUB_WORKSPACE}/android_offline/app/src/main/jniLibs" build --release -p airsub-android-ffi
 
@@ -90,10 +101,8 @@ jobs:
           cp "${NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "${JNI_DIR}/"
           cp rust_core/.deps/sherpa-onnx-android/jniLibs/arm64-v8a/libonnxruntime.so "${JNI_DIR}/"
           cp rust_core/.deps/sherpa-onnx-android/jniLibs/arm64-v8a/libsherpa-onnx-c-api.so "${JNI_DIR}/"
-          cp rust_core/.deps/build-llama-android-arm64/bin/libllama.so "${JNI_DIR}/"
-          cp rust_core/.deps/build-llama-android-arm64/bin/libggml.so "${JNI_DIR}/"
-          cp rust_core/.deps/build-llama-android-arm64/bin/libggml-base.so "${JNI_DIR}/"
-          cp rust_core/.deps/build-llama-android-arm64/bin/libggml-cpu.so "${JNI_DIR}/"
+          cp rust_core/.deps/build-llama-android-arm64-vk/bin/libllama.so "${JNI_DIR}/"
+          cp rust_core/.deps/build-llama-android-arm64-vk/bin/libggml*.so "${JNI_DIR}/"
 
           STRIP="${NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
           "${STRIP}" --strip-unneeded "${JNI_DIR}"/*.so

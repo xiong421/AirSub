@@ -134,7 +134,7 @@ impl Default for SakuraConfig {
             context_turns: 2,
             enable_kv_q8: true,
             enable_flash_attn: true,
-            n_gpu_layers: 0,
+            n_gpu_layers: 99,
             enable_stream_tokens: true,
         }
     }
@@ -214,6 +214,7 @@ pub enum SubtitleEvent {
         active_threads: i32,
         thermal_level: i32,
         queue_depth: usize,
+        backend: String,
     },
 }
 

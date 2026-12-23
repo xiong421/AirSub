@@ -42,12 +42,17 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", lib_path.display());
 
     let use_static = env::var("AIRSUB_LLAMA_STATIC").unwrap_or_default() == "1";
+    let use_backend_dl = env::var("AIRSUB_LLAMA_BACKEND_DL").unwrap_or_else(|_| {
+        if target_os == "android" { "1".to_string() } else { "0".to_string() }
+    }) == "1";
     let link_kind = if use_static { "static" } else { "dylib" };
 
     println!("cargo:rustc-link-lib={}=llama", link_kind);
     println!("cargo:rustc-link-lib={}=ggml", link_kind);
     println!("cargo:rustc-link-lib={}=ggml-base", link_kind);
-    println!("cargo:rustc-link-lib={}=ggml-cpu", link_kind);
+    if !use_backend_dl {
+        println!("cargo:rustc-link-lib={}=ggml-cpu", link_kind);
+    }
 
     if target_os == "android" {
         println!("cargo:rustc-link-lib=c++_shared");

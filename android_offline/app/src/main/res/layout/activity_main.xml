@@ -321,6 +321,16 @@
                 android:progress="4" />
 
             <Switch
+                android:id="@+id/swVulkanGpu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:checked="true"
+                android:text="启用 Vulkan GPU 加速（一加13 Adreno 830 推荐开启，不支持自动回退 CPU）"
+                android:textColor="#34D399"
+                android:textSize="13sp" />
+
+            <Switch
                 android:id="@+id/swStreamTokens"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

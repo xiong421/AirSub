@@ -13,8 +13,8 @@ android {
         applicationId = "com.airsub.offline"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
 
         ndk {
             // 覆盖 99%+ Android 10~16 64 位设备（含一加 13 骁龙 8 Elite），大幅精简 APK 体积

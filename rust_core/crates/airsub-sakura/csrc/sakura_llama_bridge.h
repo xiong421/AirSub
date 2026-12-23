@@ -39,6 +39,9 @@ void airsub_sakura_set_threads(AirsubSakuraHandle *handle, int32_t n_threads);
 /// 清空 KV Cache（场景静音重置或 onTrimMemory 时调用）
 void airsub_sakura_clear_kv(AirsubSakuraHandle *handle);
 
+/// 返回当前实际激活的推理后端描述（例如 "Vulkan GPU (Adreno 830) + CPU (armv8.6 i8mm)"）
+const char *airsub_sakura_backend_info(const AirsubSakuraHandle *handle);
+
 /// 执行一次完整的 ChatML 推理（自动启用最长公共前缀 KV Cache 复用）
 /// 返回 0 表示成功，非 0 表示失败
 int32_t airsub_sakura_generate(

@@ -23,7 +23,6 @@ object NativeAirSub {
             "onnxruntime",
             "sherpa-onnx-c-api",
             "ggml-base",
-            "ggml-cpu",
             "ggml",
             "llama",
             "airsub_core"

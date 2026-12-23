@@ -61,6 +61,10 @@ class PrefsManager(context: Context) {
         get() = sp.getBoolean("enable_stream_tokens", true)
         set(value) = sp.edit().putBoolean("enable_stream_tokens", value).apply()
 
+    var enableVulkanGpu: Boolean
+        get() = sp.getBoolean("enable_vulkan_gpu", true)
+        set(value) = sp.edit().putBoolean("enable_vulkan_gpu", value).apply()
+
     var useHfMirror: Boolean
         get() = sp.getBoolean("use_hf_mirror", true)
         set(value) = sp.edit().putBoolean("use_hf_mirror", value).apply()

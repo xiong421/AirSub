@@ -147,6 +147,7 @@ class MainActivity : AppCompatActivity() {
         binding.seekThreads.progress = (prefs.sakuraThreads - 2).coerceIn(0, 6)
         binding.tvThreadsLabel.text = "Sakura-7B 推理线程：${prefs.sakuraThreads} 核（一加13推荐6）"
 
+        binding.swVulkanGpu.isChecked = prefs.enableVulkanGpu
         binding.swStreamTokens.isChecked = prefs.enableStreamTokens
         binding.swHfMirror.isChecked = prefs.useHfMirror
         binding.swMicFallback.isChecked = prefs.useMicFallback
@@ -205,6 +206,9 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
+        binding.swVulkanGpu.setOnCheckedChangeListener { _, checked ->
+            prefs.enableVulkanGpu = checked
+        }
         binding.swStreamTokens.setOnCheckedChangeListener { _, checked ->
             prefs.enableStreamTokens = checked
         }
@@ -434,7 +438,8 @@ class MainActivity : AppCompatActivity() {
                 binding.tvRuntimeState.text = if (st.running) {
                     val sig = if (st.hasAudioSignal) "有声" else "静音"
                     val perf = if (st.lastTranslateMs > 0) {
-                        "ASR ${st.lastAsrMs}ms · 译 ${st.lastTranslateMs}ms (%.1f tok/s)".format(st.lastTokensPerSec)
+                        val b = if (st.activeBackend.isNotBlank()) "${st.activeBackend} | " else ""
+                        "${b}ASR ${st.lastAsrMs}ms · 译 ${st.lastTranslateMs}ms (%.1f tok/s)".format(st.lastTokensPerSec)
                     } else {
                         st.statusText
                     }
